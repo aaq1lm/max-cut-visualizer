@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Max-Cut Educational Visualizer</title>
+  <style>
+    :root {
+      --bg:#111111;--panel:#1a1a1a;--card:#161616;--border:#2a2a2a;
+      --text:#e8e4dc;--muted:#7a7a72;--accent:#e8e4dc;
+      --green:#4ec98b;--red:#e05a5a;--orange:#d4a843;--purple:#a07ed4;--cyan:#5ab8c9;
+      --mono:'Courier New',Courier,monospace;
+      --sans:system-ui,-apple-system,'Segoe UI',sans-serif;
+      --serif:Georgia,'Times New Roman',Times,serif;
+      --set-s: #b07ee8;
+      --set-v: #4ebdd4;
+      --edge-norm: #444;
+      --edge-cut: #d4a843;
+    }
+    
+    * { margin:0; padding:0; box-sizing:border-box; }
+    
+    body { background:var(--bg); color:var(--text); font-family:var(--sans); line-height:1.6; overflow-x:hidden; }
+    button { cursor:pointer; font-family:inherit; border:none; outline:none; background:none; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    ::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-track{background:var(--bg)} ::-webkit-scrollbar-thumb{background:var(--border)}
+    
+    /* HEADER */
+    .header { text-align:left; padding:40px 48px 28px; border-bottom:1px solid var(--border); position:relative; }
+    .header h1 { font-family:var(--serif); font-size:3.2rem; font-weight:400; color:var(--text); letter-spacing:-1px; line-height:1.1; margin:0; }
+    .header .sub { font-size:.82rem; color:var(--muted); margin-top:6px; letter-spacing:2px; text-transform:uppercase; font-weight:500; }
+    
+    /* LAYOUT */
+    .app { display:flex; gap:1px; padding:0; max-width:100%; margin:0; background:var(--border); }
+    .left { width:400px; min-width:340px; flex-shrink:0; display:flex; flex-direction:column; gap:1px; background:var(--border); overflow-y:auto; max-height:calc(100vh - 120px); }
+    .right { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; background:var(--border); overflow-y:auto; max-height:calc(100vh - 120px); }
+    
+    /* CARDS */
+    .card { background:var(--card); border:none; border-radius:0; padding:20px 24px; position:relative; overflow:hidden; }
+    .card h3 { font-family:var(--serif); font-size:.78rem; text-transform:uppercase; letter-spacing:3px; color:var(--muted); margin-bottom:14px; display:flex; align-items:center; gap:8px; font-weight:400; border-bottom:1px solid var(--border); padding-bottom:8px; margin-top:0; }
+    
+    /* CONTROLS */
+    .control-group { margin-bottom:15px; }
+    .control-group label { display:block; font-size:.75rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:6px; }
+    
+    input[type="text"], select {
+      width:100%; background:var(--bg); border:1px solid var(--border); border-radius:0; color:var(--text); padding:10px 12px; font-family:var(--mono); font-size:.78rem; margin-bottom:10px;
+    }
+    input[type="text"]:focus, select:focus { border-color:var(--accent); }
+    
+    .preset-btn { padding:6px 14px; border-radius:0; background:var(--card); border:1px solid var(--border); color:var(--text); font-size:.68rem; transition:all .15s; letter-spacing:1px; text-transform:uppercase; font-weight:500; margin-right:-1px; margin-bottom:-1px; }
+    .preset-btn:hover { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+    
+    .algo-sel { display:flex; gap:0; margin-bottom:12px; border:1px solid var(--accent); }
+    .algo-sel label { flex:1; text-align:center; padding:8px 4px; border-radius:0; background:var(--card); border:none; border-right:1px solid var(--accent); font-size:.72rem; cursor:pointer; transition:all .15s; letter-spacing:1px; text-transform:uppercase; font-weight:500; }
+    .algo-sel label:last-child { border-right:none; }
+    .algo-sel input { display:none; }
+    .algo-sel input:checked+span { color:var(--bg); }
+    .algo-sel label:has(input:checked) { background:var(--accent); color:var(--bg); }
+    .algo-sel label:has(input:checked) span { color:var(--bg); }
+    
+    .speed-row { display:flex; align-items:center; gap:10px; margin:10px 0; font-size:.75rem; letter-spacing:.5px; }
+    .speed-row input[type=range] { flex:1; accent-color:var(--accent); height:2px; }
+    .speed-val { color:var(--accent); font-weight:600; min-width:36px; text-align:right; font-family:var(--mono); }
+    
+    .playback { display:flex; gap:0; margin:12px 0; border:1px solid var(--accent); }
+    .playback button { flex:1; padding:9px 4px; border-radius:0; font-size:.68rem; font-weight:600; transition:all .15s; letter-spacing:1px; text-transform:uppercase; border-right:1px solid var(--accent); }
+    .playback button:last-child { border-right:none; }
+    .pb-build { background:var(--accent); color:var(--bg); } .pb-build:hover { opacity:.85; }
+    .pb-step { background:var(--card); color:var(--accent); border:none; } .pb-step:hover:not(:disabled) { background:var(--panel); }
+    .pb-play { background:var(--green); color:#fff; } .pb-play:hover:not(:disabled) { opacity:.85; }
+    .pb-pause { background:var(--orange); color:#fff; } .pb-pause:hover:not(:disabled) { opacity:.85; }
+    .pb-reset { background:var(--card); color:var(--red); border:none; } .pb-reset:hover:not(:disabled) { background:var(--panel); }
+    .playback button:disabled { opacity: 0.3; cursor: not-allowed; }
+    
+    .step-status { display:flex; justify-content:space-between; align-items:center; font-size:.75rem; margin-top:8px; }
+    .status-pill { padding:3px 12px; border-radius:0; font-size:.65rem; font-weight:600; letter-spacing:2px; text-transform:uppercase; border:1px solid; }
+    .status-idle { background:transparent; color:var(--muted); border-color:var(--border); }
+    .status-playing { background:var(--green); color:var(--bg); border-color:var(--green); }
+    .status-ready { background:transparent; color:var(--accent); border-color:var(--accent); }
+    .status-paused { background:transparent; color:var(--orange); border-color:var(--orange); }
+    .status-done { background:var(--accent); color:var(--bg); border-color:var(--accent); }
+    
+    /* PSEUDOCODE */
+    .pseudo-wrap { max-height:220px; overflow-y:auto; background:var(--card); border:1px solid var(--border); border-radius:0; padding:10px 0; font-family:var(--mono); font-size:.72rem; line-height:1.8; }
+    .pseudo-line { padding:2px 14px; white-space:pre; transition:background .15s, color .15s; cursor:default; }
+    .pseudo-line:hover { background:rgba(255,255,255,.03); }
+    .pseudo-line.active { background:var(--accent); color:var(--bg); border-left:3px solid var(--accent); }
+    .pseudo-line .ln { color:var(--muted); margin-right:10px; user-select:none; display:inline-block; width:18px; text-align:right; font-size:.65rem; }
+    
+    /* EXPLANATION */
+    .explain-box { background:var(--card); border:1px solid var(--border); border-radius:0; padding:12px 16px; font-size:.8rem; min-height:42px; border-left:3px solid var(--orange); line-height:1.6; margin-bottom: 20px;}
+    
+    /* SVG VIZ */
+    .viz-wrap { position:relative; background:#0f0f1a; border:none; border-radius:0; overflow:hidden; display:flex; flex:1; min-height:400px; gap: 1px; }
+    .viz-wrap::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:var(--accent); opacity:.3; z-index:2; }
+    .svg-container { flex:1; background:var(--bg); position:relative; display:flex; flex-direction:column; }
+    .svg-title { text-align:center; padding:10px; font-weight:bold; font-family:var(--serif); font-size:1rem; border-bottom:1px solid var(--border); background:var(--card); }
+    svg.graph-svg { width:100%; height:100%; flex:1; display:block; }
+    
+    /* SVG ELEMENTS */
+    .node-text { fill:#ffffff; font-size:11px; font-weight:bold; text-anchor:middle; dominant-baseline:middle; pointer-events:none; font-family:var(--mono); }
+    @keyframes nodePulse { 0%,100%{opacity:.7} 50%{opacity:1} }
+    @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+    .set-label { font-size:13px; font-weight:700; letter-spacing:2px; text-transform:uppercase; font-family:var(--mono); }
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+    
+    /* LEGEND */
+    .legend { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; padding:10px 16px; font-size:.68rem; background:var(--card); border-top:1px solid var(--border); letter-spacing:.5px; text-transform:uppercase; }
+    .legend-item { display:flex; align-items:center; gap:6px; font-weight:500; }
+    .legend-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    
+    /* EDUCATIONAL */
+    .edu-section { border:none; border-top:1px solid var(--border); border-radius:0; overflow:hidden; margin-top:0; background:var(--card); }
+    .edu-toggle { width:100%; padding:16px 24px; background:var(--card); color:var(--text); font-family:var(--serif); font-size:.95rem; font-weight:400; text-align:left; display:flex; justify-content:space-between; align-items:center; transition:background .15s; letter-spacing:-.2px; }
+    .edu-toggle:hover { background:var(--panel); }
+    .edu-toggle .arrow { transition:transform .3s; color:var(--muted); font-size:.7rem; }
+    .edu-toggle.open .arrow { transform:rotate(180deg); }
+    .edu-body { max-height:0; overflow:hidden; transition:max-height .4s ease; background:var(--card); }
+    .edu-body.open { max-height:3000px; }
+    .edu-inner { padding:20px 24px; font-size:.82rem; line-height:1.8; border-top:1px solid var(--border); }
+    .edu-inner h4 { color:var(--accent); margin:16px 0 6px; font-size:.92rem; font-family:var(--serif); font-weight:400; letter-spacing:-.2px; }
+    .edu-inner p { margin-bottom:10px; color:var(--muted); }
+    .concept-box { background:var(--panel); border:1px solid var(--border); border-radius:0; padding:14px 16px; margin:12px 0; border-left:3px solid var(--accent); }
+    .concept-box h5 { color:var(--accent); font-size:.78rem; margin-bottom:4px; font-family:var(--serif); font-weight:400; letter-spacing:.5px; }
+    
+    /* ALGO BANNER */
+    .algo-banner { display:none; text-align:center; padding:10px 16px; font-family:var(--serif); font-size:.95rem; letter-spacing:1px; font-weight:400; border-bottom:1px solid var(--border); background:var(--card); transition:all .4s ease; }
+    .algo-banner.visible { display:block; }
+    .algo-banner .algo-name { font-weight:600; font-size:1.1rem; display:block; }
+    .algo-banner .algo-paradigm { font-size:.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:2px; margin-top:2px; }
+    
+    /* CHART */
+    .chart-container { height:190px; width:100%; margin:0; }
+    .preset-row { display:flex; gap:0; flex-wrap:wrap; margin:10px 0; }
+    /* RESPONSIVE */
+    @media(max-width:980px){.app{flex-direction:column}.left{width:100%;min-width:0;max-height:none}.right{max-height:none}}
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>Max-Cut Visualizer</h1>
+    <div class="sub">Exact Solver & Greedy Local Search — Interactive Explorer</div>
+  </div>
+
+  <div class="app">
+    <!-- LEFT PANEL -->
+    <div class="left">
+      
+      <div class="card">
+        <h3>&#9881; Controls</h3>
+        <div class="control-group">
+          <label>Select Algorithm</label>
+          <div class="algo-sel">
+            <label><input type="radio" name="algo" value="brute" checked onchange="updatePseudocodeDisplay()"><span>Brute-Force<span style="display:block;font-size:.5rem;color:var(--red);letter-spacing:.5px;font-weight:400;margin-top:1px">Exact Solver</span></span></label>
+            <label><input type="radio" name="algo" value="greedy" onchange="updatePseudocodeDisplay()"><span>Greedy Local<span style="display:block;font-size:.5rem;color:var(--green);letter-spacing:.5px;font-weight:400;margin-top:1px">0.5-Approx</span></span></label>
+            <label><input type="radio" name="algo" value="compare" onchange="updatePseudocodeDisplay()"><span>Compare<span style="display:block;font-size:.5rem;color:var(--orange);letter-spacing:.5px;font-weight:400;margin-top:1px">Side-by-Side</span></span></label>
+          </div>
+          
+          <label style="margin-top:10px">Graph Presets</label>
+          <div class="preset-row">
+            <button class="preset-btn" onclick="loadPreset('bipartite')">Bipartite K₃,₃</button>
+            <button class="preset-btn" onclick="loadPreset('k5')">Complete K₅</button>
+            <button class="preset-btn" onclick="loadPreset('randomSparse')">Sparse Ring</button>
+            <button class="preset-btn" onclick="loadPreset('petersen')">Petersen</button>
+            <button class="preset-btn" onclick="loadPreset('custom')" style="color:var(--cyan);border-color:var(--cyan)">Custom</button>
+          </div>
+          <div id="customInputWrapper" style="display:none;">
+            <input type="text" id="customInput" placeholder="Edges e.g. 0-1, 1-2, 2-0">
+            <button class="preset-btn" onclick="loadGraph()" style="margin-top:4px">Load Custom</button>
+          </div>
+        </div>
+        
+        <div class="speed-row">
+          <span>Speed:</span>
+          <input type="range" id="speedSlider" min="10" max="1000" value="500">
+          <span class="speed-val" id="speedVal">1x</span>
+        </div>
+        
+        <div class="playback">
+          <button class="pb-build" onclick="buildSteps()">Build Steps</button>
+          <button class="pb-step" id="stepBtn" onclick="stepForward()" disabled>Step</button>
+          <button class="pb-play" id="playBtn" onclick="togglePlay()" disabled>Play</button>
+          <button class="pb-reset" id="resetBtn" onclick="resetSteps()" disabled>Reset</button>
+        </div>
+        
+        <div class="step-status">
+          <span id="stepCounter">Step 0 / 0</span>
+          <span class="status-pill status-idle" id="statusIndicator">Idle</span>
+        </div>
+      </div>
+      
+      <div class="card">
+        <h3>📄 Pseudocode</h3>
+        <div class="pseudo-wrap" id="pseudoWrap">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="edu-section">
+        <button class="edu-toggle" onclick="toggleEdu(this)"><span>Overview & Paradigms</span><span class="arrow">&#9660;</span></button>
+        <div class="edu-body"><div class="edu-inner">
+          <h4>Greedy Local Search Paradigm</h4>
+          <p>The Local Search algorithm starts with a random partition and iteratively makes local improvements. In this case, it checks if moving a single vertex to the other set strictly increases the number of cut edges. This is a classic <strong>Greedy Local Search</strong> paradigm.</p>
+          
+          <h4>Mathematical Justification of 0.5-Approximation</h4>
+          <p>At local optimum, moving a vertex $v$ doesn't increase the cut size. Let $d(v)$ be the degree, $d_{ext}(v)$ be crossing edges, and $d_{int}(v)$ be internal edges.</p>
+          <div class="concept-box">
+            <p>Moving $v$ yields a new crossing degree $d_{int}(v)$. Thus: <br>
+            $d_{ext}(v) \ge d_{int}(v)$ <br>
+            Adding $d_{ext}(v)$ to both sides: <br>
+            $2 \cdot d_{ext}(v) \ge d_{int}(v) + d_{ext}(v) = d(v)$ <br>
+            $d_{ext}(v) \ge \frac{d(v)}{2}$</p>
+            <p style="margin-top:8px">Summing over all vertices $v \in V$: <br>
+            $\sum d_{ext} \ge \sum \frac{d}{2} \Rightarrow 2|Cut| \ge |E| \Rightarrow |Cut| \ge \frac{|E|}{2}$</p>
+          </div>
+          <p>This proves a <strong>0.5-approximation ratio</strong>.</p>
+          
+          <h4>Counterexample (Suboptimal Local Maximum)</h4>
+          <p>Consider a hexagon cycle $C_6$: A-B-C-D-E-F-A. The global optimal cut is bipartite with size 6 (e.g., S={A,C,E}, V\S={B,D,F}). <br>
+          Suppose Greedy initializes to: <strong>S={A, B, D, E}</strong> and <strong>V\S={C, F}</strong>.<br>
+          The cut size is 4 (edges B-C, C-D, E-F, F-A are cut; A-B, D-E are internal). <br>
+          If we try to move any vertex in S (like A), it loses 1 crossing edge (F-A) and gains 1 (A-B), netting 0 gain. <br>
+          Vertices in V\S already have 2 crossing edges, so moving them nets -2 gain. <br>
+          Because no single move <em>strictly</em> increases the cut, Greedy stops at a suboptimal cut of 4 instead of 6.</p>
+        </div></div>
+      </div>
+      
+      <div class="edu-section">
+        <button class="edu-toggle" onclick="toggleEdu(this)"><span>NP-Completeness Proof</span><span class="arrow">&#9660;</span></button>
+        <div class="edu-body"><div class="edu-inner">
+          <h4>1. NP Membership</h4>
+          <p>A proposed partition is the certificate. A verifier checks if the crossing edges are $\ge k$. This takes $O(|E|)$ time, proving Max-Cut $\in$ NP.</p>
+          
+          <h4>2. Reduction from NAE-3-SAT</h4>
+          <p>We reduce Not-All-Equal 3-SAT to Max-Cut. For each clause $C = (x, y, z)$, we create a triangle (complete graph $K_3$) between the literals.</p>
+          
+          <svg width="200" height="150" viewBox="0 0 200 150" style="display: block; margin: auto;">
+            <polygon points="100,30 40,120 160,120" fill="none" stroke="var(--muted)" stroke-width="2"/>
+            <line x1="90" y1="45" x2="50" y2="105" stroke="var(--orange)" stroke-width="4" stroke-dasharray="5,5"/>
+            <line x1="60" y1="120" x2="140" y2="120" stroke="var(--orange)" stroke-width="4" stroke-dasharray="5,5"/>
+            <circle cx="100" cy="30" r="15" fill="var(--purple)"/>
+            <circle cx="40" cy="120" r="15" fill="var(--cyan)"/>
+            <circle cx="160" cy="120" r="15" fill="var(--purple)"/>
+            <text x="100" y="35" text-anchor="middle" fill="#fff" font-size="12" font-family="var(--mono)">x(T)</text>
+            <text x="40" y="125" text-anchor="middle" fill="#fff" font-size="12" font-family="var(--mono)">y(F)</text>
+            <text x="160" y="125" text-anchor="middle" fill="#fff" font-size="12" font-family="var(--mono)">z(T)</text>
+          </svg>
+          <p style="text-align:center; font-size: 0.8rem; color:var(--muted)"><em>Clause widget: Edges cut highlighted in orange. Max 2 edges cut.</em></p>
+
+          <h4>3. Correctness</h4>
+          <p><strong>Forward:</strong> If satisfiable, no clause has all equal literals. Splitting triangle vertices (e.g., 2 in S, 1 in V\S) cuts exactly 2 edges per clause, giving a cut of $2m$.</p>
+          <p><strong>Backward:</strong> A cut of $2m$ implies exactly 2 edges cut per triangle. Interpreting one set as TRUE gives a valid NAE-3-SAT assignment.</p>
+        </div></div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right">
+      <div id="algoBanner" class="algo-banner"></div>
+      
+      <div class="viz-wrap">
+        <div class="svg-container" id="containerMain">
+          <div class="svg-title" id="titleMain">Graph Visualization</div>
+          <svg id="svgMain" class="graph-svg">
+            <defs>
+              <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+          </svg>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background: var(--set-s);"></div><span>Set S</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background: var(--set-v);"></div><span>Set V\S</span></div>
+            <div class="legend-item">
+              <div style="width: 20px; height: 4px; background: var(--edge-cut); border-top: 2px dashed #000;"></div><span>Cut Edge</span>
+            </div>
+          </div>
+        </div>
+        
+        <div class="svg-container" id="containerCompare" style="display:none;">
+          <div class="svg-title" id="titleCompare">Greedy Local Search</div>
+          <svg id="svgCompare" class="graph-svg">
+            <defs>
+              <filter id="glowC"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+          </svg>
+          <div class="legend">
+            <div class="legend-item"><div class="legend-dot" style="background: var(--set-s);"></div><span>Set S</span></div>
+            <div class="legend-item"><div class="legend-dot" style="background: var(--set-v);"></div><span>Set V\S</span></div>
+            <div class="legend-item">
+              <div style="width: 20px; height: 4px; background: var(--edge-cut); border-top: 2px dashed #000;"></div><span>Cut Edge</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div style="padding: 20px 24px; padding-bottom: 0;">
+        <div class="explain-box" id="stepExplanationBox">
+          <strong style="color:var(--accent); font-family:var(--serif); letter-spacing:1px">Step Insight:</strong><br><span style="color:var(--muted)">Waiting for graph to be loaded...</span>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:0">
+        <h3>&#128200; Complexity Comparison</h3>
+        <div style="display:flex;flex-direction:column;gap:16px;margin-bottom:18px">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:6px">
+              <span>Total Nodes (<b>n</b>): <span id="valN" style="color:var(--accent);font-weight:600;font-size:1rem;margin-left:6px">6</span></span>
+            </div>
+            <input type="range" id="sliderN" min="3" max="15" step="1" value="6" style="width:100%;accent-color:var(--accent)">
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-around;text-align:center;font-family:var(--mono);margin-bottom:16px;background:var(--panel);padding:12px;border:1px solid var(--border)">
+          <div style="flex:1;border-right:1px solid var(--border)"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Brute-Force Ops</div><div id="opsB" style="color:var(--red);font-size:1.4rem;font-weight:600">64</div></div>
+          <div style="flex:1"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Greedy Ops</div><div id="opsG" style="color:var(--green);font-size:1.4rem;font-weight:600">36</div></div>
+        </div>
+        <svg id="chartSvg" class="chart-container" viewBox="0 0 400 160"></svg>
+        <div class="concept-box" style="margin-top:12px"><h5 style="margin-bottom:6px">Verdict</h5><p id="chartVerdict" style="font-size:.82rem">Adjust the slider to compare growth rates.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== PSEUDOCODE DATA =====
+    const PSEUDO = {
+      brute: [
+        {c:'max_cut = 0; best_partition = []', t:'Initialize'},
+        {c:'for each partition P in 2^V:', t:'Iterate through all possible subsets'},
+        {c:'    cut_size = evaluate_cut(P)', t:'Calculate edges crossing the partition'},
+        {c:'    if cut_size > max_cut:', t:'Check for new global maximum'},
+        {c:'        max_cut = cut_size', t:'Update max value'},
+        {c:'        best_partition = P', t:'Store the optimal partition'},
+        {c:'return best_partition, max_cut', t:'Done'}
+      ],
+      greedy: [
+        {c:'P = random_partition()', t:'Start with a random assignment'},
+        {c:'while true:', t:'Loop until local optimum'},
+        {c:'    check moving vertex v', t:'Find any vertex that strictly increases cut'},
+        {c:'    if gain > 0:', t:'If internal edges > external edges'},
+        {c:'        move v to other set', t:'Swap assignment to increase cut'},
+        {c:'        continue', t:'Restart the vertex search'},
+        {c:'    break (local optimum)', t:'No vertex strictly improves the cut'},
+        {c:'return P', t:'Done'}
+      ]
+    };
+
+    const PRESETS = {
+      bipartite: {
+        nodes: [{id:0},{id:1},{id:2},{id:3},{id:4},{id:5}],
+        edges: [[0,3],[0,4],[0,5],[1,3],[1,4],[1,5],[2,3],[2,4],[2,5]]
+      },
+      k5: {
+        nodes: [{id:0},{id:1},{id:2},{id:3},{id:4}],
+        edges: [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+      },
+      randomSparse: {
+        nodes: [{id:0},{id:1},{id:2},{id:3},{id:4},{id:5},{id:6},{id:7}],
+        edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,4],[1,5]]
+      },
+      petersen: {
+        nodes: [{id:0},{id:1},{id:2},{id:3},{id:4},{id:5},{id:6},{id:7},{id:8},{id:9}],
+        edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[5,7],[7,9],[9,6],[6,8],[8,5],[0,5],[1,6],[2,7],[3,8],[4,9]]
+      }
+    };
+
+    let currentPreset = 'bipartite';
+
+    let globalGraph = null;
+    let currentStepsBrute = [];
+    let currentStepsGreedy = [];
+    let stepIndex = 0;
+    let isPlaying = false;
+    let playInterval = null;
+
+    window.onload = () => {
+      loadPreset('bipartite');
+      updatePseudocodeDisplay();
+      initComplexityChart();
+    };
+
+    function toggleEdu(btn){
+      btn.classList.toggle('open');
+      btn.nextElementSibling.classList.toggle('open');
+    }
+
+    function loadPreset(name) {
+      if (name === 'custom') {
+        document.getElementById('customInputWrapper').style.display = 'block';
+        return;
+      }
+      document.getElementById('customInputWrapper').style.display = 'none';
+      currentPreset = name;
+      loadGraph();
+    }
+
+    function updatePseudocodeDisplay() {
+      let algo = document.querySelector('input[name=algo]:checked').value;
+      const wrap = document.getElementById('pseudoWrap');
+      wrap.innerHTML = '';
+      
+      let lines = [];
+      if (algo === 'brute') {
+        wrap.innerHTML = '<div style="font-weight:bold; color:var(--red); margin-bottom:8px">Brute-Force (Exact Solver)</div>';
+        lines = PSEUDO.brute;
+      } else if (algo === 'greedy') {
+        wrap.innerHTML = '<div style="font-weight:bold; color:var(--green); margin-bottom:8px">Greedy Local Search</div>';
+        lines = PSEUDO.greedy;
+      } else {
+        wrap.innerHTML = '<div style="font-weight:bold; color:var(--red); margin-bottom:8px">Brute-Force</div>';
+        PSEUDO.brute.forEach((l, i) => appendPseudoLine(wrap, l, i, 'b'));
+        wrap.innerHTML += '<div style="font-weight:bold; color:var(--green); margin-top:12px; margin-bottom:8px">Greedy Local Search</div>';
+        PSEUDO.greedy.forEach((l, i) => appendPseudoLine(wrap, l, i, 'g'));
+        return;
+      }
+      
+      lines.forEach((l, i) => appendPseudoLine(wrap, l, i, algo === 'brute' ? 'b' : 'g'));
+    }
+    
+    function appendPseudoLine(wrap, l, i, prefix) {
+      const div = document.createElement('div');
+      div.className = 'pseudo-line';
+      div.id = `line-${prefix}${i+1}`;
+      div.title = l.t;
+      div.innerHTML = `<span class="ln">${i+1}</span>${l.c.replace(/</g,'&lt;')}`;
+      wrap.appendChild(div);
+    }
+
+    function parseGraph(str) {
+      let edgesStr = str.split(',').map(s=>s.trim()).filter(s=>s.length>0);
+      let nodesSet = new Set();
+      let edges = [];
+      for(let es of edgesStr) {
+        let parts = es.split('-');
+        if(parts.length===2) {
+          let u = parseInt(parts[0]);
+          let v = parseInt(parts[1]);
+          if(!isNaN(u) && !isNaN(v)) {
+            nodesSet.add(u); nodesSet.add(v);
+            edges.push([u,v]);
+          }
+        }
+      }
+      let nodes = Array.from(nodesSet).sort((a,b)=>a-b).map(id=>({id: id}));
+      return {nodes, edges};
+    }
+
+    function calculateLayout(nodes, w, h) {
+      let cx = w / 2;
+      let cy = h / 2;
+      let r = Math.min(cx, cy) - 40;
+      nodes.forEach((n, i) => {
+        let angle = (i / nodes.length) * 2 * Math.PI - Math.PI / 2;
+        n.x = cx + r * Math.cos(angle);
+        n.y = cy + r * Math.sin(angle);
+      });
+    }
+
+    function loadGraph() {
+      pause();
+      let g = {nodes:[], edges:[]};
+      if (currentPreset === 'custom' || !PRESETS[currentPreset]) {
+        let str = document.getElementById('customInput').value;
+        g = parseGraph(str);
+      } else {
+        let p = PRESETS[currentPreset];
+        g.nodes = p.nodes.map(n=>({...n}));
+        g.edges = p.edges.map(e=>[...e]);
+      }
+      
+      if (g.nodes.length === 0) {
+        alert("Invalid graph. Defaulting to Bipartite.");
+        currentPreset = 'bipartite';
+        return loadGraph();
+      }
+
+      let svg = document.getElementById('svgMain');
+      let w = svg.clientWidth || 400;
+      let h = svg.clientHeight || 300;
+      calculateLayout(g.nodes, w, h);
+      globalGraph = g;
+      
+      drawGraphIdle(g);
+      setStatus('Ready', 'status-ready');
+      
+      document.getElementById('playBtn').disabled = true;
+      document.getElementById('stepBtn').disabled = true;
+      document.getElementById('resetBtn').disabled = true;
+      document.getElementById('stepCounter').textContent = '0 / 0';
+      document.getElementById('stepExplanationBox').innerHTML = '<strong style="color:var(--accent); font-family:var(--serif); letter-spacing:1px">Step Insight:</strong><br><span style="color:var(--muted)">Ready to build algorithm steps.</span>';
+    }
+
+    function setStatus(text, cssClass) {
+      const ind = document.getElementById('statusIndicator');
+      ind.className = 'status-pill ' + cssClass;
+      ind.textContent = text;
+    }
+
+    const NS='http://www.w3.org/2000/svg';
+    function el(tag,attrs){let e=document.createElementNS(NS,tag);for(let[k,v]of Object.entries(attrs))e.setAttribute(k,v);return e;}
+
+    function animateRadius(circle, from, to, dur, delay) {
+      circle.setAttribute('r', from);
+      let start = null;
+      function step(ts) {
+        if(!start) start = ts;
+        let elapsed = ts - start - delay;
+        if(elapsed < 0) { requestAnimationFrame(step); return; }
+        let t = Math.min(elapsed / dur, 1);
+        // overshoot easing
+        let c1=1.70158, c3=c1+1;
+        let val = 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2);
+        circle.setAttribute('r', from + (to-from)*val);
+        if(t<1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function drawGraphIdle(graph) {
+      [document.getElementById('svgMain'), document.getElementById('svgCompare')].forEach(svg => {
+          let defs = svg.querySelector('defs');
+          svg.innerHTML = '';
+          if(defs) svg.appendChild(defs);
+          let w = svg.clientWidth||400, h = svg.clientHeight||300;
+          // background
+          svg.appendChild(el('rect',{width:w,height:h,fill:'#0d0d14',rx:0}));
+          
+          graph.edges.forEach((e,idx) => {
+            let u = graph.nodes.find(n=>n.id===e[0]);
+            let v = graph.nodes.find(n=>n.id===e[1]);
+            let line = el('line',{x1:u.x,y1:u.y,x2:v.x,y2:v.y,stroke:'#333',"stroke-width":1.5,opacity:0});
+            svg.appendChild(line);
+            setTimeout(()=>{line.style.transition='opacity .3s';line.setAttribute('opacity','0.7')}, idx*40);
+          });
+          graph.nodes.forEach((n, idx) => {
+            let glow = el('circle',{cx:n.x,cy:n.y,r:0,fill:'none',stroke:'var(--set-s)',"stroke-width":1,opacity:0.3});
+            svg.appendChild(glow);
+            let c = el('circle',{cx:n.x,cy:n.y,r:0,fill:'var(--set-s)',stroke:'#1a1a2e',"stroke-width":2.5});
+            svg.appendChild(c);
+            let t = el('text',{x:n.x,y:n.y,class:'node-text',opacity:0});
+            t.textContent = n.id;
+            svg.appendChild(t);
+            animateRadius(c, 0, 16, 350, idx*50);
+            animateRadius(glow, 0, 22, 350, idx*50);
+            setTimeout(()=>{t.setAttribute('opacity','1');t.style.transition='opacity .2s'},idx*50+250);
+          });
+      });
+      document.getElementById('containerCompare').style.display = 'none';
+      document.getElementById('titleMain').textContent = "Graph Overview";
+      document.getElementById('algoBanner').className = 'algo-banner';
+    }
+
+    function drawGraph(svgId, graph, state, glowId) {
+      let svg = document.getElementById(svgId);
+      let defs = svg.querySelector('defs');
+      svg.innerHTML = '';
+      if(defs) svg.appendChild(defs);
+      let w = svg.clientWidth||400, h = svg.clientHeight||300;
+      svg.appendChild(el('rect',{width:w,height:h,fill:'#0d0d14'}));
+
+      // Partition divider line (visual separator)
+      svg.appendChild(el('line',{x1:w/2,y1:10,x2:w/2,y2:h-10,stroke:'#222',"stroke-width":1,"stroke-dasharray":'4,6',opacity:.5}));
+      // Set labels
+      let lblS = el('text',{x:w*0.25,y:22,class:'set-label',fill:'var(--set-s)',opacity:.4,"text-anchor":'middle'});
+      lblS.textContent='SET S';
+      svg.appendChild(lblS);
+      let lblV = el('text',{x:w*0.75,y:22,class:'set-label',fill:'var(--set-v)',opacity:.4,"text-anchor":'middle'});
+      lblV.textContent='SET V\\S';
+      svg.appendChild(lblV);
+
+      // Cut counter badge
+      let cutCount = 0;
+      graph.edges.forEach(e => { if(state.partition[e[0]] !== state.partition[e[1]]) cutCount++; });
+      let badge = el('text',{x:w/2,y:h-12,"text-anchor":'middle',fill:'var(--edge-cut)',"font-size":12,"font-weight":700,"font-family":'var(--mono)'});
+      badge.textContent = `Cut: ${cutCount} / ${graph.edges.length}`;
+      svg.appendChild(badge);
+
+      // Draw edges first (underneath nodes)
+      graph.edges.forEach(e => {
+        let u = graph.nodes.find(n=>n.id===e[0]);
+        let v = graph.nodes.find(n=>n.id===e[1]);
+        let isCut = state.partition[u.id] !== state.partition[v.id];
+        if(isCut) {
+          // glow underlay
+          svg.appendChild(el('line',{x1:u.x,y1:u.y,x2:v.x,y2:v.y,stroke:'var(--edge-cut)',"stroke-width":8,opacity:.12,filter:`url(#${glowId})`}));
+        }
+        let line = el('line',{x1:u.x,y1:u.y,x2:v.x,y2:v.y,
+          stroke: isCut ? 'var(--edge-cut)' : '#383848',
+          "stroke-width": isCut ? 3 : 1.5,
+          opacity: isCut ? 1 : .5
+        });
+        if(isCut) line.setAttribute('stroke-dasharray','8,4');
+        svg.appendChild(line);
+      });
+      
+      // Draw nodes on top
+      graph.nodes.forEach(n => {
+        let side = state.partition[n.id];
+        let isFocus = state.nodeFocus === n.id;
+        let color = side === 0 ? 'var(--set-s)' : 'var(--set-v)';
+        let r = isFocus ? 22 : 16;
+        
+        // outer glow ring
+        if(isFocus) {
+          let ring = el('circle',{cx:n.x,cy:n.y,r:r+6,fill:'none',stroke:color,"stroke-width":2,opacity:.4,filter:`url(#${glowId})`});
+          ring.style.animation = 'nodePulse 1s ease infinite';
+          svg.appendChild(ring);
+        }
+        // node body
+        let c = el('circle',{cx:n.x,cy:n.y,r:r,fill:color,stroke: isFocus ? '#fff' : '#1a1a2e',"stroke-width": isFocus ? 3 : 2.5});
+        if(isFocus) c.setAttribute('filter', `url(#${glowId})`);
+        svg.appendChild(c);
+        // label
+        let t = el('text',{x:n.x,y:n.y,class:'node-text'});
+        t.textContent = n.id;
+        svg.appendChild(t);
+      });
+    }
+
+    function evaluateCut(partition, graph) {
+      let size = 0;
+      graph.edges.forEach(e => {
+        if(partition[e[0]] !== partition[e[1]]) size++;
+      });
+      return size;
+    }
+
+    function calculateGain(v, partition, graph) {
+      let internal = 0;
+      let external = 0;
+      graph.edges.forEach(e => {
+        if (e[0] === v || e[1] === v) {
+          let other = e[0] === v ? e[1] : e[0];
+          if (partition[v] === partition[other]) internal++;
+          else external++;
+        }
+      });
+      return internal - external;
+    }
+
+    function generateBruteForceSteps(graph) {
+      let steps = [];
+      let n = graph.nodes.length;
+      let maxCut = 0;
+      let bestPartition = null;
+
+      steps.push({
+        partition: Object.fromEntries(graph.nodes.map(node => [node.id, 0])),
+        cutSize: 0, maxCut: 0, activeLine: 'b1', message: `Initializing Brute-Force solver. Testing all ${~~(Math.pow(2, n))} combinations.`
+      });
+
+      for (let i = 0; i < (1 << n); i++) {
+        let partition = {};
+        graph.nodes.forEach((node, idx) => {
+           partition[node.id] = (i >> idx) & 1;
+        });
+        
+        let cutSize = evaluateCut(partition, graph);
+        steps.push({
+          partition: partition, cutSize: cutSize, maxCut: Math.max(maxCut, cutSize),
+          activeLine: 'b3', message: `Evaluating partition ${~~(i)}. Current Cut = <span style="color:var(--orange)">${cutSize}</span>.`
+        });
+
+        if (cutSize > maxCut) {
+          maxCut = cutSize;
+          bestPartition = partition;
+          steps.push({
+            partition: partition, cutSize: cutSize, maxCut: maxCut,
+            activeLine: 'b5', message: `New maximum cut found: <span style="color:var(--green);font-weight:bold">${maxCut}</span>!`
+          });
+        }
+      }
+      
+      steps.push({
+        partition: bestPartition, cutSize: maxCut, maxCut: maxCut,
+        activeLine: 'b7', message: `Finished. Optimal Max-Cut is <span style="color:var(--green);font-weight:bold">${maxCut}</span>.`
+      });
+      return steps;
+    }
+
+    function generateGreedySteps(graph) {
+      let steps = [];
+      let partition = {};
+      
+      graph.nodes.forEach(node => {
+        partition[node.id] = Math.random() > 0.5 ? 1 : 0;
+      });
+      
+      let cutSize = evaluateCut(partition, graph);
+      steps.push({
+        partition: {...partition}, cutSize, activeLine: 'g1',
+        message: `Initial random partition. Cut size = <span style="color:var(--orange)">${cutSize}</span>`
+      });
+
+      let improved = true;
+      while(improved) {
+        improved = false;
+        for(let node of graph.nodes) {
+          let v = node.id;
+          steps.push({
+            partition: {...partition}, cutSize, activeLine: 'g3', nodeFocus: v,
+            message: `Checking if moving Node <span style="color:var(--accent)">${v}</span> strictly improves the cut.`
+          });
+          
+          let gain = calculateGain(v, partition, graph);
+          if (gain > 0) {
+            partition[v] = 1 - partition[v];
+            cutSize += gain;
+            improved = true;
+            steps.push({
+              partition: {...partition}, cutSize, activeLine: 'g5', nodeFocus: v,
+              message: `Gain is <span style="color:var(--green)">+${gain}</span>. Moving Node ${v} increased cut size to <span style="color:var(--orange)">${cutSize}</span>.`
+            });
+            break; 
+          }
+        }
+      }
+      
+      steps.push({
+        partition: {...partition}, cutSize: cutSize, activeLine: 'g7',
+        message: `Local optimum reached. No single move improves the cut. Final size: <span style="color:var(--green);font-weight:bold">${cutSize}</span>.`
+      });
+      
+      return steps;
+    }
+
+    function buildSteps() {
+      let algo = document.querySelector('input[name=algo]:checked').value;
+      pause();
+      let g = globalGraph;
+      
+      if (g.nodes.length > 12 && (algo === 'brute' || algo === 'compare')) {
+        alert("Graph too large for Brute-Force mode. Please limit to 12 nodes.");
+        return;
+      }
+
+      setStatus('Generating...', 'status-idle');
+      
+      setTimeout(() => {
+        if (algo === 'brute') {
+          currentStepsBrute = generateBruteForceSteps(g);
+          currentStepsGreedy = [];
+        } else if (algo === 'greedy') {
+          currentStepsBrute = [];
+          currentStepsGreedy = generateGreedySteps(g);
+        } else {
+          currentStepsBrute = generateBruteForceSteps(g);
+          currentStepsGreedy = generateGreedySteps(g);
+        }
+        
+        stepIndex = 0;
+        document.getElementById('playBtn').disabled = false;
+        document.getElementById('stepBtn').disabled = false;
+        document.getElementById('resetBtn').disabled = false;
+        
+        renderCurrentState();
+        updateChart(g.nodes.length);
+        setStatus('Ready', 'status-ready');
+      }, 50);
+    }
+
+    function renderCurrentState() {
+      let algo = document.querySelector('input[name=algo]:checked').value;
+      let g = globalGraph;
+      let titleMain = document.getElementById('titleMain');
+      let msg = "";
+      
+      document.querySelectorAll('.pseudo-line').forEach(el => el.classList.remove('active'));
+
+      if (algo === 'brute') {
+        document.getElementById('containerCompare').style.display = 'none';
+        titleMain.textContent = "Brute-Force Visualization";
+        let state = currentStepsBrute[Math.min(stepIndex, currentStepsBrute.length - 1)];
+        if(state) {
+            drawGraph('svgMain', g, state, 'glow');
+            msg = state.message;
+            if(state.activeLine) document.getElementById('line-' + state.activeLine)?.classList.add('active');
+        }
+      } else if (algo === 'greedy') {
+        document.getElementById('containerCompare').style.display = 'none';
+        titleMain.textContent = "Greedy Local Search Visualization";
+        let state = currentStepsGreedy[Math.min(stepIndex, currentStepsGreedy.length - 1)];
+        if(state) {
+            drawGraph('svgMain', g, state, 'glow');
+            msg = state.message;
+            if(state.activeLine) document.getElementById('line-' + state.activeLine)?.classList.add('active');
+        }
+      } else {
+        document.getElementById('containerCompare').style.display = 'flex';
+        titleMain.textContent = "Brute-Force";
+        let stateB = currentStepsBrute[Math.min(stepIndex, currentStepsBrute.length - 1)];
+        let stateG = currentStepsGreedy[Math.min(stepIndex, currentStepsGreedy.length - 1)];
+        
+        if(stateB) {
+            drawGraph('svgMain', g, stateB, 'glow');
+            if(stateB.activeLine) document.getElementById('line-' + stateB.activeLine)?.classList.add('active');
+        }
+        if(stateG) {
+            drawGraph('svgCompare', g, stateG, 'glowC');
+            if(stateG.activeLine) document.getElementById('line-' + stateG.activeLine)?.classList.add('active');
+        }
+        msg = `Comparing side-by-side. <br><span style="color:var(--red)">Brute-Force Cut: ${stateB?.cutSize||0}</span> | <span style="color:var(--green)">Greedy Cut: ${stateG?.cutSize||0}</span>`;
+      }
+      
+      document.getElementById('stepExplanationBox').innerHTML = `<strong style="color:var(--accent); font-family:var(--serif); letter-spacing:1px">Step Insight:</strong><br>${msg}`;
+      document.getElementById('stepCounter').textContent = `${stepIndex} / ${getTotalSteps()}`;
+    }
+
+    function getTotalSteps() {
+      let algo = document.querySelector('input[name=algo]:checked').value;
+      if (algo === 'brute') return Math.max(0, currentStepsBrute.length - 1);
+      if (algo === 'greedy') return Math.max(0, currentStepsGreedy.length - 1);
+      return Math.max(0, Math.max(currentStepsBrute.length, currentStepsGreedy.length) - 1);
+    }
+
+    function togglePlay() {
+      if (isPlaying) pause();
+      else play();
+    }
+
+    function play() {
+      if (stepIndex >= getTotalSteps()) return;
+      isPlaying = true;
+      document.getElementById('playBtn').textContent = 'Pause';
+      setStatus('Playing', 'status-playing');
+      let speed = 1010 - parseInt(document.getElementById('speedSlider').value);
+      playInterval = setInterval(stepForward, speed);
+    }
+
+    function pause() {
+      isPlaying = false;
+      document.getElementById('playBtn').textContent = 'Play';
+      if(stepIndex < getTotalSteps()) {
+         setStatus('Paused', 'status-paused');
+      }
+      clearInterval(playInterval);
+    }
+
+    function stepForward() {
+      if (stepIndex < getTotalSteps()) {
+        stepIndex++;
+        renderCurrentState();
+      } else {
+        pause();
+        setStatus('Done', 'status-done');
+      }
+    }
+
+    function resetSteps() {
+      pause();
+      stepIndex = 0;
+      renderCurrentState();
+      setStatus('Reset to 0', 'status-ready');
+    }
+
+    document.getElementById('speedSlider').addEventListener('input', (e) => {
+      let v = parseInt(e.target.value);
+      let label = v < 300 ? 'Slow' : v < 700 ? '1x' : 'Fast';
+      document.getElementById('speedVal').textContent = label;
+      if(isPlaying) { pause(); play(); }
+    });
+
+    function initComplexityChart() {
+      const sN = document.getElementById('sliderN');
+      sN.addEventListener('input', () => updateChart(parseInt(sN.value)));
+      updateChart(parseInt(sN.value));
+    }
+
+    function updateChart(n) {
+      document.getElementById('valN').textContent = n;
+      let opsB = Math.pow(2, n);
+      let opsGr = n * n;
+      document.getElementById('opsB').textContent = opsB.toLocaleString();
+      document.getElementById('opsG').textContent = opsGr.toLocaleString();
+
+      const verdict = document.getElementById('chartVerdict');
+      if (n <= 6) verdict.innerHTML = `At <b>n=${n}</b>, brute-force is still feasible (<b>${opsB}</b> partitions). But watch how fast it grows!`;
+      else if (n <= 10) verdict.innerHTML = `At <b>n=${n}</b>, brute-force requires <b>${opsB.toLocaleString()}</b> evaluations — already impractical for real-time. Greedy needs only <b>${opsGr}</b>.`;
+      else verdict.innerHTML = `At <b>n=${n}</b>, brute-force explodes to <b>${opsB.toLocaleString()}</b> partitions. This is why Max-Cut is NP-hard — no polynomial algorithm exists (unless P=NP). Greedy's <b>${opsGr}</b> ops is the practical choice.`;
+
+      const svg = document.getElementById('chartSvg');
+      svg.innerHTML = '';
+      const maxN=15, W=400, H=160, pad=45;
+      const maxY = Math.pow(2, maxN);
+      const sx = x => pad + (x/maxN)*(W-pad*2);
+      const sy = y => (H-pad) - (y/maxY)*(H-pad*2);
+
+      // axes
+      let ax = `<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="var(--border)" stroke-width="1.5"/>`;
+      ax += `<line x1="${pad}" y1="${pad-10}" x2="${pad}" y2="${H-pad}" stroke="var(--border)" stroke-width="1.5"/>`;
+      ax += `<text x="${W/2}" y="${H-6}" text-anchor="middle" fill="var(--muted)" font-size="9">Input Size (n)</text>`;
+      ax += `<text x="12" y="${H/2}" text-anchor="middle" fill="var(--muted)" font-size="9" transform="rotate(-90,12,${H/2})">Operations</text>`;
+      
+      let dB='', dG='';
+      for(let i=1;i<=maxN;i++){
+        let bx=sx(i), byB=sy(Math.pow(2,i)), byG=sy(i*i);
+        dB+=(i===1?'M':'L')+bx.toFixed(1)+','+byB.toFixed(1)+' ';
+        dG+=(i===1?'M':'L')+bx.toFixed(1)+','+byG.toFixed(1)+' ';
+      }
+
+      let ptBx=sx(n), ptBy=sy(Math.pow(2,n)), ptGy=sy(n*n);
+      let paths = `<path d="${dB}" fill="none" stroke="var(--red)" stroke-width="2.5" opacity=".9"/>`;
+      paths += `<path d="${dG}" fill="none" stroke="var(--green)" stroke-width="2.5" opacity=".9"/>`;
+      paths += `<circle cx="${ptBx.toFixed(1)}" cy="${ptBy.toFixed(1)}" r="5" fill="var(--bg)" stroke="var(--red)" stroke-width="2.5"/>`;
+      paths += `<circle cx="${ptBx.toFixed(1)}" cy="${ptGy.toFixed(1)}" r="5" fill="var(--bg)" stroke="var(--green)" stroke-width="2.5"/>`;
+      paths += `<text x="${W-pad-10}" y="${pad+6}" text-anchor="end" fill="var(--red)" font-size="9" font-weight="600" font-family="var(--mono)">O(2ⁿ) Brute Force</text>`;
+      paths += `<text x="${W-pad-10}" y="${pad+20}" text-anchor="end" fill="var(--green)" font-size="9" font-weight="600" font-family="var(--mono)">O(n²) Local Search</text>`;
+      
+      svg.innerHTML = ax + paths;
+    }
+    
+    window.addEventListener('resize', () => {
+      if(globalGraph) {
+         let svg = document.getElementById('svgMain');
+         let w = svg.clientWidth || 400;
+         let h = svg.clientHeight || 300;
+         calculateLayout(globalGraph.nodes, w, h);
+         if(currentStepsBrute.length > 0 || currentStepsGreedy.length > 0) {
+            renderCurrentState();
+         } else {
+            drawGraphIdle(globalGraph);
+         }
+      }
+    });
+  </script>
+</body>
+</html>
