@@ -130,7 +130,7 @@
     .algo-banner .algo-paradigm { font-size:.65rem; color:var(--muted); text-transform:uppercase; letter-spacing:2px; margin-top:2px; }
     
     /* CHART */
-    .chart-container { height:190px; width:100%; margin:0; }
+    .chart-container { display:block; width:100%; height:160px; min-height:160px; margin:8px 0; background:#0d0d14; border:1px solid var(--border); }
     .preset-row { display:flex; gap:0; flex-wrap:wrap; margin:10px 0; }
     /* RESPONSIVE */
     @media(max-width:980px){.app{flex-direction:column}.left{width:100%;min-width:0;max-height:none}.right{max-height:none}}
@@ -313,7 +313,7 @@
           <div style="flex:1;border-right:1px solid var(--border)"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Brute-Force Ops</div><div id="opsB" style="color:var(--red);font-size:1.4rem;font-weight:600">64</div></div>
           <div style="flex:1"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Greedy Ops</div><div id="opsG" style="color:var(--green);font-size:1.4rem;font-weight:600">36</div></div>
         </div>
-        <svg id="chartSvg" class="chart-container" viewBox="0 0 400 160" width="100%" height="160"></svg>
+        <svg id="chartSvg" class="chart-container" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="concept-box" style="margin-top:12px"><h5 style="margin-bottom:6px">Verdict</h5><p id="chartVerdict" style="font-size:.82rem">Adjust the slider to compare growth rates.</p></div>
       </div>
     </div>
