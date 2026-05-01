@@ -313,7 +313,7 @@
           <div style="flex:1;border-right:1px solid var(--border)"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Brute-Force Ops</div><div id="opsB" style="color:var(--red);font-size:1.4rem;font-weight:600">64</div></div>
           <div style="flex:1"><div style="font-size:.7rem;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:1px">Greedy Ops</div><div id="opsG" style="color:var(--green);font-size:1.4rem;font-weight:600">36</div></div>
         </div>
-        <svg id="chartSvg" class="chart-container" viewBox="0 0 400 160"></svg>
+        <svg id="chartSvg" class="chart-container" viewBox="0 0 400 160" width="100%" height="160"></svg>
         <div class="concept-box" style="margin-top:12px"><h5 style="margin-bottom:6px">Verdict</h5><p id="chartVerdict" style="font-size:.82rem">Adjust the slider to compare growth rates.</p></div>
       </div>
     </div>
@@ -864,10 +864,16 @@
       updateChart(parseInt(sN.value));
     }
 
+    function svgEl(tag, attrs) {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+      return e;
+    }
+
     function updateChart(n) {
       document.getElementById('valN').textContent = n;
-      let opsB = Math.pow(2, n);
-      let opsGr = n * n;
+      const opsB = Math.pow(2, n);
+      const opsGr = n * n;
       document.getElementById('opsB').textContent = opsB.toLocaleString();
       document.getElementById('opsG').textContent = opsGr.toLocaleString();
 
@@ -877,34 +883,50 @@
       else verdict.innerHTML = `At <b>n=${n}</b>, brute-force explodes to <b>${opsB.toLocaleString()}</b> partitions. This is why Max-Cut is NP-hard — no polynomial algorithm exists (unless P=NP). Greedy's <b>${opsGr}</b> ops is the practical choice.`;
 
       const svg = document.getElementById('chartSvg');
-      svg.innerHTML = '';
+      // Clear all children
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
       const maxN=15, W=400, H=160, pad=45;
       const maxY = Math.pow(2, maxN);
-      const sx = x => pad + (x/maxN)*(W-pad*2);
-      const sy = y => (H-pad) - (y/maxY)*(H-pad*2);
+      const sx = x => pad + (x / maxN) * (W - pad * 2);
+      const sy = y => (H - pad) - (y / maxY) * (H - pad * 2);
 
-      // axes
-      let ax = `<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="var(--border)" stroke-width="1.5"/>`;
-      ax += `<line x1="${pad}" y1="${pad-10}" x2="${pad}" y2="${H-pad}" stroke="var(--border)" stroke-width="1.5"/>`;
-      ax += `<text x="${W/2}" y="${H-6}" text-anchor="middle" fill="var(--muted)" font-size="9">Input Size (n)</text>`;
-      ax += `<text x="12" y="${H/2}" text-anchor="middle" fill="var(--muted)" font-size="9" transform="rotate(-90,12,${H/2})">Operations</text>`;
-      
-      let dB='', dG='';
-      for(let i=1;i<=maxN;i++){
-        let bx=sx(i), byB=sy(Math.pow(2,i)), byG=sy(i*i);
-        dB+=(i===1?'M':'L')+bx.toFixed(1)+','+byB.toFixed(1)+' ';
-        dG+=(i===1?'M':'L')+bx.toFixed(1)+','+byG.toFixed(1)+' ';
+      // Axes
+      svg.appendChild(svgEl('line', {x1:pad, y1:H-pad, x2:W-pad, y2:H-pad, stroke:'#444', 'stroke-width':1.5}));
+      svg.appendChild(svgEl('line', {x1:pad, y1:pad-10, x2:pad, y2:H-pad, stroke:'#444', 'stroke-width':1.5}));
+
+      // Axis labels
+      const xLbl = svgEl('text', {x:W/2, y:H-4, 'text-anchor':'middle', fill:'#7a7a72', 'font-size':9, 'font-family':'var(--mono)'});
+      xLbl.textContent = 'Input Size (n)';
+      svg.appendChild(xLbl);
+      const yLbl = svgEl('text', {x:10, y:H/2, 'text-anchor':'middle', fill:'#7a7a72', 'font-size':9, 'font-family':'var(--mono)', transform:`rotate(-90,10,${H/2})`});
+      yLbl.textContent = 'Operations';
+      svg.appendChild(yLbl);
+
+      // Build path data
+      let dB = '', dG = '';
+      for (let i = 1; i <= maxN; i++) {
+        const bx = sx(i), byB = sy(Math.pow(2, i)), byG = sy(i * i);
+        dB += (i === 1 ? 'M' : 'L') + bx.toFixed(1) + ',' + byB.toFixed(1) + ' ';
+        dG += (i === 1 ? 'M' : 'L') + bx.toFixed(1) + ',' + byG.toFixed(1) + ' ';
       }
 
-      let ptBx=sx(n), ptBy=sy(Math.pow(2,n)), ptGy=sy(n*n);
-      let paths = `<path d="${dB}" fill="none" stroke="var(--red)" stroke-width="2.5" opacity=".9"/>`;
-      paths += `<path d="${dG}" fill="none" stroke="var(--green)" stroke-width="2.5" opacity=".9"/>`;
-      paths += `<circle cx="${ptBx.toFixed(1)}" cy="${ptBy.toFixed(1)}" r="5" fill="var(--bg)" stroke="var(--red)" stroke-width="2.5"/>`;
-      paths += `<circle cx="${ptBx.toFixed(1)}" cy="${ptGy.toFixed(1)}" r="5" fill="var(--bg)" stroke="var(--green)" stroke-width="2.5"/>`;
-      paths += `<text x="${W-pad-10}" y="${pad+6}" text-anchor="end" fill="var(--red)" font-size="9" font-weight="600" font-family="var(--mono)">O(2ⁿ) Brute Force</text>`;
-      paths += `<text x="${W-pad-10}" y="${pad+20}" text-anchor="end" fill="var(--green)" font-size="9" font-weight="600" font-family="var(--mono)">O(n²) Local Search</text>`;
-      
-      svg.innerHTML = ax + paths;
+      // Curves
+      svg.appendChild(svgEl('path', {d:dB, fill:'none', stroke:'#e05a5a', 'stroke-width':2.5, opacity:.9}));
+      svg.appendChild(svgEl('path', {d:dG, fill:'none', stroke:'#4ec98b', 'stroke-width':2.5, opacity:.9}));
+
+      // Indicator dots for current n
+      const ptBx = sx(n), ptBy = sy(Math.pow(2, n)), ptGy = sy(n * n);
+      svg.appendChild(svgEl('circle', {cx:ptBx.toFixed(1), cy:ptBy.toFixed(1), r:5, fill:'#111', stroke:'#e05a5a', 'stroke-width':2.5}));
+      svg.appendChild(svgEl('circle', {cx:ptBx.toFixed(1), cy:ptGy.toFixed(1), r:5, fill:'#111', stroke:'#4ec98b', 'stroke-width':2.5}));
+
+      // Legend labels
+      const lbl1 = svgEl('text', {x:W-pad-8, y:pad+8, 'text-anchor':'end', fill:'#e05a5a', 'font-size':9, 'font-weight':600, 'font-family':'var(--mono)'});
+      lbl1.textContent = 'O(2ⁿ) Brute Force';
+      svg.appendChild(lbl1);
+      const lbl2 = svgEl('text', {x:W-pad-8, y:pad+22, 'text-anchor':'end', fill:'#4ec98b', 'font-size':9, 'font-weight':600, 'font-family':'var(--mono)'});
+      lbl2.textContent = 'O(n²) Local Search';
+      svg.appendChild(lbl2);
     }
     
     window.addEventListener('resize', () => {
